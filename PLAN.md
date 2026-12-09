@@ -17,7 +17,7 @@ Spec and decisions: vault note `Crosstrainer Tracker`. This file is the build pl
 | Services | `services/*.service.ts`, exported arrow functions, imported as `import * as dbService from ...` |
 | CSS | Plain CSS, one file per view in `src/styles/`, Catppuccin Macchiato dark theme with token comments (`#24273a; /* macchiato: base */`) |
 | Tests | Vitest on pure functions only. OCR photo tests run only where the local fixture photos exist |
-| Fixture photos | Never committed (public repo). `test/fixtures/photos/` is gitignored |
+| Fixture photos | Never committed here (public repo). They live in the private vault repo under `claude-vault/Crosstrainer Tracker/fixtures/<date>/` (photos + `expected.json`); a session copies them into the gitignored `test/fixtures/photos/` |
 
 ## 1. Stack and dependencies
 
@@ -65,7 +65,7 @@ ios-trainer/
     format.test.ts, parser.test.ts, merge.test.ts, csv.test.ts
     ocr.test.ts               // skipped without local photos
     fixtures/lines/*.txt      // hand-written OCR-like text, committed
-    fixtures/photos/          // gitignored: *.jpg + expected.json
+    fixtures/photos/<date>/   // gitignored, copied from the vault: *.jpg + expected.json
   .github/workflows/deploy.yml
   .gitignore                  // node_modules, dist, public/tesseract, test/fixtures/photos
 ```
@@ -145,7 +145,7 @@ export interface IOcrEngine { recognize(image: HTMLCanvasElement|Buffer, onProgr
 ```
 - Tesseract implementation: one worker per capture session, created lazily, terminated after save/discard. `createWorker('eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, logger })` with all three paths pointing at `${import.meta.env.BASE_URL}tesseract/...` (self-hosted, so it works offline).
 - `recognize(canvas, {}, { blocks: true })`; flatten blocks → paragraphs → lines → words into `IOcrWord[]`.
-- `wordsToLines(words)`: group words into rows by vertical centre (same row if centre distance < 0.6 × median word height), sort each row by `x0`, join with spaces. Doing the row grouping ourselves makes the parser independent of Tesseract's layout analysis and of the engine.
+- `wordsToLines(words)`: drop lone grid-line glyphs (single-char words `| I l ! [ ]`; the table has white vertical lines between columns), sort words by `x0`, then chain them into rows left to right: a word joins the row whose *last* word's vertical centre is closest and within 0.6 × median word height. Chaining (instead of one global y-band) follows rows that slope because the photo was taken at an angle (fixture `4-table-bottom.jpg`: ~17 px drop across one row). Join each row with spaces. Doing the row grouping ourselves makes the parser independent of Tesseract's layout analysis and of the engine.
 - Start with page segmentation mode `SPARSE_TEXT` (11); compare with `AUTO` (3) and `SINGLE_BLOCK` (6) on the fixtures, keep the best.
 - Language: start with `eng`; try `deu` on the fixtures (umlauts in labels). Keep whichever scores better; only one is shipped.
 - Progress: logger → "Foto 2/3 wird gelesen … 45 %".
@@ -158,13 +158,15 @@ export interface IOcrEngine { recognize(image: HTMLCanvasElement|Buffer, onProgr
 Per line:
 1. Split into tokens. Leading tokens up to the first value-like token are the label; the rest are values.
 2. Value tokens: fix OCR swaps only in tokens that are mostly digits (`O/o→0`, `l/I/|→1`, `S→5`), accept `,` or `.` as decimal point, then match `^\d+([.,]\d+)?$` (number), `^\d{1,2}(:\d{2}){1,2}$` (time → seconds) or `^[–—\-_]+$` (null). Unit tokens (`km`, `km/h`, `w`, `kcal`, `bpm`, `u/min`) are dropped.
-3. Label: normalise (lowercase, `ä→ae ö→oe ü→ue ß→ss`, drop non-letters), Levenshtein against every label in `METRICS`. Accept the best match if its distance ≤ max(3, 15 % of the label length) and it beats the second best. Otherwise ignore the line.
+3. Label: drop parenthesised parts (`Entfernung (km)`, `Spitzengeschwindigkeit (km/h)`), normalise (lowercase, `ä→ae ö→oe ü→ue ß→ss`, drop non-letters), Levenshtein against every label in `METRICS`. Accept the best match if its distance ≤ max(3, 15 % of the label length) and it beats the second best. Otherwise ignore the line.
 4. Columns: 4 values → warmup, training, cooldown, total. 1–3 values → rightmost is total, the rest are dropped, and the row gets a flag "Spalten unklar".
-5. Label wraps onto two lines: if a line has values but no matching label, retry with the previous line's text prepended.
-6. Summary page: a summary label with no values on its line takes the first value-only line directly below it (big tile numbers). Summary labels fill only `total`.
-7. Lap block (`Runde…`) is ignored.
+5. Label wraps onto two lines (seen: `Durchschnittliche Geschwindigkeit` / `(km/h)`, values centred between them): if a line has values but no matching label, retry with the previous line's text prepended.
+6. Summary page: the four tiles sit side by side, so one line holds all labels (`Dauer gesamt  Strecke gesamt  Kalorien gesamt  Leistung`), the next line the values (`31:10 3.90 435 113`), the line after that the units (`minuten km kcal Durchschn. Watt`, ignored). Find the summary labels in the line by fuzzy-matching 1–2-word windows, then pair them in order with the values of the next line. Different counts → flag. Summary labels fill only `total`.
+7. Lap block (`Rundennr.`, `Rundenzeit`, `Rundendistanz`, `Runden insgesamt`, `Beste Runde`) and the column header line are ignored (no label match).
 
-`test/fixtures/lines/*.txt` hold hand-written OCR-like lines with typical noise (`Durchschnittliche Wattzah1 85 l21 6O 113`, `Durchschnittliche Herzfrequenz – 139 131 137`), each with expected output in `parser.test.ts`.
+If the fixture score is too low because values land in the wrong column: every table photo shows the header row (`Aufwärmen Training Abwärmen Gesamt`), so word boxes can be assigned to the nearest header x-position instead of by order. Only build this if needed.
+
+`test/fixtures/lines/*.txt` hold hand-written OCR-like lines with typical noise (`Durchschnittliche Wattzah1 0 l14 22 113`, `Durchschnittliche Herzfrequenz – 137 141 137`), each with expected output in `parser.test.ts`.
 
 ### 4.4 Merge and checks (`merge.service.ts`, pure)
 - `merge(results)`: per metric and column, the first non-null value wins. Two different non-null values → keep the first, flag "Fotos widersprechen sich (x / y)".
@@ -193,7 +195,7 @@ This replaces the spec's "Gesamt ≈ Training": for averages the total is a weig
 
 **Home:** header "Crosstrainer"; range buttons Woche / Monat / 3 Monate / Alle; toggle "Gleitender Schnitt"; chart; list (date `dd.MM.yyyy HH:mm`, Ø W, Ø HF, Ø U/min, newest first); fixed bottom button "Neues Training"; footer link "CSV exportieren" and a hint if `navigator.storage.persisted()` is false ("Speicher nicht dauerhaft: regelmäßig exportieren").
 
-**Capture:** `<input type="file" accept="image/*" multiple>` (camera or library) styled as a big button "Foto aufnehmen / auswählen"; thumbnails; "Weiteres Foto" until 3; "Auslesen" runs OCR with a progress bar; "Manuell eingeben" skips OCR and opens an empty review.
+**Capture:** `<input type="file" accept="image/*" multiple>` (camera or library) styled as a big button "Foto aufnehmen / auswählen"; thumbnails; "Weiteres Foto" (no limit; a workout is typically 4 photos: summary + top, middle, bottom of the scrolling table); "Auslesen" runs OCR with a progress bar; "Manuell eingeben" skips OCR and opens an empty review.
 
 **Review (new + edit):** photo thumbnails at the top (tap → full-screen overlay, native pinch-zoom); `datetime-local` date field; form with one row per metric: label, Gesamt input prominent, a "Details" toggle that shows Aufwärmen / Training / Abwärmen. Inputs use `inputmode="decimal"`, time fields are text `mm:ss`. Flagged cells get a yellow border and the flag text below the row; a summary at the top ("3 Werte prüfen"). Buttons Speichern / Verwerfen (confirm). Edit mode edits values and date only.
 
@@ -240,8 +242,9 @@ Done when: a manually entered workout survives an app restart on the iPhone and 
 - Capture view, `exif.service.ts`, `preprocess.service.ts`, `ocr.service.ts`, `copy-tesseract.mjs`, `parser.service.ts`; single photo → review form prefilled.
 - Photos saved as the original `File` blobs with the workout.
 - `parser.test.ts` on committed text fixtures.
-- `ocr.test.ts`: `describe.skipIf(!existsSync('test/fixtures/photos/expected.json'))`. For each photo: `sharp(path).rotate().resize({ width: 2000, height: 2000, fit: 'inside' }).ensureAlpha().raw()` → `preprocess` → PNG → Tesseract in Node (lang data from `public/tesseract/`) → `wordsToLines` → `parse` → `merge`. Prints a per-field diff and the share of correct Gesamt values; fails below 90 %. `expected.json` format: `{ "<workoutName>": { "photos": ["a.jpg", "b.jpg"], "metrics": { "avgWatt": { "total": 113 }, ... } } }`.
-- Fixture photos: Max copies the sample photos as JPEG (not HEIC) into `test/fixtures/photos/` on his machine; Claude writes `expected.json` from them. First set: session 2026-12-09 (Gesamt: avgWatt 113, peakWatt 246, avgHr 137, peakHr 144, avgRpm 42, peakRpm 77, time 31:10, distance 3.90 km, kcal 435).
+- `ocr.test.ts`: `describe.skipIf(!existsSync('test/fixtures/photos'))`. For each photo: `sharp(path).rotate().resize({ width: 2000, height: 2000, fit: 'inside' }).ensureAlpha().raw()` → `preprocess` → PNG → Tesseract in Node (lang data from `public/tesseract/`) → `wordsToLines` → `parse` → `merge`. Prints a per-field diff and the share of correct Gesamt values; fails below 90 %. `expected.json` format: `{ "<workoutName>": { "photos": ["a.jpg", "b.jpg"], "metrics": { "avgWatt": { "total": 113 }, ... } } }`.
+- Fixture photos: copy `claude-vault/Crosstrainer Tracker/fixtures/*` into `test/fixtures/photos/` (gitignored). One folder per workout: `*.jpg` + `expected.json` (`{ "metrics": { "avgWatt": { "warmup": 0, "training": 114, "cooldown": 22, "total": 113 }, ... } }`, all 4 columns, times in seconds). The test runs every folder; the score counts Gesamt values.
+- First set `2026-12-09/` (4 photos, 1600×1200, no EXIF because they were re-compressed on upload; real camera photos are larger and carry EXIF): `1-summary.jpg`, `2-table-top.jpg`, `3-table-middle.jpg`, `4-table-bottom.jpg`. Light text on a blue-grey screen with a strong reflection of the person and warm lights; rows overlap between the table photos.
 
 **Decision gate:** tune PSM, language and preprocessing on the fixtures. If Gesamt accuracy stays < 90 %:
 1. Add Sauvola adaptive threshold and test again.
@@ -252,11 +255,11 @@ Done when: a manually entered workout survives an app restart on the iPhone and 
 Done when: one real photo of the table page fills the form on the iPhone; parser tests green; OCR test passes locally.
 
 ### M4: Multiple photos, merge, checks
-- Up to 3 photos per workout, OCR one after another with one worker.
+- Any number of photos per workout (typically 4), OCR one after another with one worker.
 - `merge.service.ts` + `merge.test.ts` (conflicts, summary + table, all check rules).
 - Flags shown in the review form.
 
-Done when: the 2–3 photos of one workout give one complete form; a wrong digit set by hand in a test is flagged.
+Done when: the 4 fixture photos of 2026-12-09 give one complete form matching `expected.json`; a wrong digit set by hand in a test is flagged.
 
 ### M5: Chart
 - `chart.ts` as in §6, range buttons, rolling-average toggle, tap → detail.
@@ -289,7 +292,7 @@ Before merge, optional on-phone testing: `npm run dev -- --host` serves over pla
 | iOS drops EXIF `DateTimeOriginal` via file input | Fallback `lastModified` → now; date always editable. Check in M3 |
 | Photos are HEIC | Safari normally hands JPEG to `<input accept="image/*">`; check in M3. Fixture photos must be exported as JPEG |
 | Safari evicts storage | Home-screen install, `storage.persist()`, warning on Home, regular CSV export |
-| Storage size | Originals ~3–5 MB each ≈ 2 GB/year at 3 workouts/week × 3 photos. If it becomes a problem: store a 2000-px JPEG instead (not now) |
+| Storage size | Originals ~3–5 MB each ≈ 2.5 GB/year at 3 workouts/week × 4 photos. If it becomes a problem: store a 2000-px JPEG instead (not now) |
 | No CSV import | A backup can't be restored in the app; add import only if ever needed |
 | Large precache (wasm + traineddata ≈ 10–15 MB) | First load is slow once, then offline. Fine for one user |
 | Label/value layout differs from the assumptions (wrapped labels, tile numbers) | Parser rules 5 and 6; adjust with the fixtures |

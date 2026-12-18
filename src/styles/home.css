@@ -1,0 +1,12 @@
+.home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.home-empty {
+  color: #a5adcb; /* macchiato: subtext0 */
+  text-align: center;
+  margin-top: 48px;
+}

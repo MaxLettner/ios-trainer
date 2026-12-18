@@ -10,3 +10,54 @@
   text-align: center;
   margin-top: 48px;
 }
+
+.home-warning {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #eed49f; /* macchiato: yellow */
+  color: #eed49f;            /* macchiato: yellow */
+  font-size: 0.9em;
+}
+
+.home-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 10px;
+  background-color: #363a4f; /* macchiato: surface0 */
+  color: #cad3f5;            /* macchiato: text */
+  text-decoration: none;
+}
+
+.home-date {
+  font-weight: 600;
+}
+
+.home-values {
+  display: flex;
+  gap: 16px;
+  font-size: 0.9em;
+}
+
+.watt {
+  color: #8aadf4; /* macchiato: blue */
+}
+
+.hr {
+  color: #ed8796; /* macchiato: red */
+}
+
+.rpm {
+  color: #a6da95; /* macchiato: green */
+}

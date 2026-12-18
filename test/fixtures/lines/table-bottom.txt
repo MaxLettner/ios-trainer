@@ -1,0 +1,8 @@
+Spitzenwatt 0 246 38 246
+Peak Mets 0.00 9.60 2.32 9.60
+Spitzendrehzah| O 77 40 77
+Spitzenherzfrequenz — 144 141 144
+Spitzenwiderstand 0 23 1 23
+RUNDENNR. RUNDENZEIT RUNDENDISTANZ (km)
+1 31:00 3.89
+RUNDEN INSGESAMT 9 BESTE RUNDE 0:00

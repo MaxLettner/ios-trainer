@@ -1,0 +1,4 @@
+Durchschnittliche Drehzahl 0 42 27 42
+Durchschnittliche Herzfrequenz – 137 141 137
+Durchschnittlicher Widerstand 0 18 1 18
+Spitzengeschwindigkeit (km/h) 0.0 131 5.4 13.1

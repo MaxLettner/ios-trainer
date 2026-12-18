@@ -1,0 +1,10 @@
+(a) Ergebnisse
+Aufwärmen Training Abwärmen Gesamt
+Verstrichene Zeit 0:00 31:00 0:10 31:10
+Entfernung (km) 0.00 3.89 0.00 3.90
+| Kalorien 0 434 1 435
+Durchschnittliche Wattzah1 0 l14 22 113
+Durchschnittstempo 0:00 7:58 16:44 7:59
+Durchschnittliche Geschwindigkeit
+(km/h) 0.0 75 3.6 7,5
+Durchschnittliche Mets 0.00 4.99 1.78 4.97

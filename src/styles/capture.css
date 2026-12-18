@@ -1,0 +1,61 @@
+.capture-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.capture-header .btn {
+  width: 44px;
+  padding: 0;
+  font-size: 1.4em;
+}
+
+.capture-pick {
+  width: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+  border: 2px dashed #8aadf4; /* macchiato: blue */
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.capture-progress p {
+  margin: 16px 0 8px;
+}
+
+.capture-progress progress {
+  width: 100%;
+  accent-color: #8aadf4; /* macchiato: blue */
+}
+
+.capture-paste {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 10px;
+  background-color: #363a4f; /* macchiato: surface0 */
+}
+
+.capture-paste summary {
+  min-height: 28px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.capture-paste textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 2px solid #494d64; /* macchiato: surface1 */
+  border-radius: 8px;
+  background-color: #1e2030; /* macchiato: mantle */
+  color: #cad3f5;            /* macchiato: text */
+  font: inherit;
+  font-size: 16px;
+}
+
+.busy {
+  pointer-events: none;
+  opacity: 0.5;
+}

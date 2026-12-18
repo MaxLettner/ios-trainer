@@ -61,3 +61,48 @@
 .rpm {
   color: #a6da95; /* macchiato: green */
 }
+
+.home-chart {
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: 10px;
+  background-color: #363a4f; /* macchiato: surface0 */
+}
+
+.home-ranges {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.home-ranges button {
+  flex: 1;
+  padding: 0 4px;
+  background-color: #494d64; /* macchiato: surface1 */
+  font-size: 0.9em;
+}
+
+.home-ranges button.active {
+  background-color: #8aadf4; /* macchiato: blue */
+  color: #1e2030;            /* macchiato: mantle */
+  font-weight: 600;
+}
+
+.home-canvas {
+  position: relative;
+  height: 260px;
+}
+
+.home-rolling {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.9em;
+}
+
+.home-rolling input {
+  width: 20px;
+  height: 20px;
+  accent-color: #8aadf4; /* macchiato: blue */
+}

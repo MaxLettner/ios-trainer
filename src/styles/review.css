@@ -94,6 +94,16 @@
   font-size: 0.85em;
 }
 
-.review-flag:empty {
+.review-form input.invalid {
+  border-color: #ed8796; /* macchiato: red */
+}
+
+.review-error {
+  margin: 4px 0 0;
+  color: #ed8796; /* macchiato: red */
+  font-size: 0.85em;
+}
+
+.review-flag:empty, .review-error:empty {
   display: none;
 }

@@ -5,41 +5,46 @@ import type IWorkout from '../models/workout.model.ts'
 import type { ColKey, ICols, MetricKey } from '../models/workout.model.ts'
 import * as formatService from '../services/format.service.ts'
 import * as dbService from '../services/db.service.ts'
+import * as draftService from '../services/draft.service.ts'
+import type { IDraft } from '../services/draft.service.ts'
+import type IFlag from '../models/flag.model.ts'
+import { UNCLEAR } from '../models/flag.model.ts'
+import type IPhoto from '../models/photo.model.ts'
 import * as router from '../router.ts'
+import { renderPhotos } from './photos.ts'
 import '../styles/review.css'
 
 const PHASES: ColKey[] = ['warmup', 'training', 'cooldown']
 
-const newDraft = (): IWorkout => ({
-  id: crypto.randomUUID(),
-  date: new Date().toISOString(),
-  metrics: {},
-  photoIds: [],
-  createdAt: new Date().toISOString()
-})
-
-const input = (metric: IMetric, col: ColKey, value: number|null|undefined): string => `
+const input = (metric: IMetric, col: ColKey, value: number|null|undefined, flagged: boolean): string => `
   <label class="review-cell ${col === 'total' ? 'review-total' : ''}">
     <span>${COL_LABELS[col]}</span>
-    <input data-metric="${metric.key}" data-col="${col}"
+    <input data-metric="${metric.key}" data-col="${col}" class="${flagged ? 'flagged' : ''}"
       ${metric.time ? 'type="text" placeholder="mm:ss"' : 'type="text" inputmode="decimal"'}
       value="${formatService.toInput(value, metric.time)}" autocomplete="off" />
   </label>
 `
 
-const row = (metric: IMetric, cols: ICols|undefined): string => `
-  <section class="review-row" data-row="${metric.key}">
-    <div class="review-head">
-      <span class="review-label">${metric.label} <small class="muted">${metric.unit}</small></span>
-      ${input(metric, 'total', cols?.total)}
-      <button type="button" class="review-toggle" aria-label="Details">▾</button>
-    </div>
-    <div class="review-details" hidden>
-      ${PHASES.map((col: ColKey) => input(metric, col, cols?.[col])).join('')}
-    </div>
-    <p class="review-flag"></p>
-  </section>
-`
+// a flag without a column marks the total; unclear columns only show the message
+const isFlagged = (flags: IFlag[], col: ColKey): boolean => flags.some((flag: IFlag) => flag.msg !== UNCLEAR && (flag.col ?? 'total') === col)
+
+const row = (metric: IMetric, cols: ICols|undefined, flags: IFlag[]): string => {
+  const open: boolean = PHASES.some((col: ColKey) => isFlagged(flags, col))
+  return `
+    <section class="review-row" data-row="${metric.key}">
+      <div class="review-head">
+        <span class="review-label">${metric.label} <small class="muted">${metric.unit}</small></span>
+        ${input(metric, 'total', cols?.total, isFlagged(flags, 'total'))}
+        <button type="button" class="review-toggle ${open ? 'open' : ''}" aria-label="Details">▾</button>
+      </div>
+      <div class="review-details" ${open ? '' : 'hidden'}>
+        ${PHASES.map((col: ColKey) => input(metric, col, cols?.[col], isFlagged(flags, col))).join('')}
+      </div>
+      <p class="review-flag">${[...new Set(flags.map((flag: IFlag) => flag.msg))].join(' · ')}</p>
+      <p class="review-error"></p>
+    </section>
+  `
+}
 
 // reads the form; returns null and marks invalid fields if any value can't be parsed
 const readForm = (form: HTMLFormElement): Partial<Record<MetricKey, ICols>>|null => {
@@ -55,7 +60,7 @@ const readForm = (form: HTMLFormElement): Partial<Record<MetricKey, ICols>>|null
       const field: HTMLInputElement = rowEl.querySelector(`[data-col="${col}"]`) as HTMLInputElement
       const value: number|null = formatService.parseValue(field.value, metric.time)
       const bad: boolean = value !== null && Number.isNaN(value)
-      field.classList.toggle('flagged', bad)
+      field.classList.toggle('invalid', bad)
       if(bad) {
         rowInvalid = true
         invalid++
@@ -64,30 +69,34 @@ const readForm = (form: HTMLFormElement): Partial<Record<MetricKey, ICols>>|null
       cols[col] = bad ? null : value
     }
 
-    (rowEl.querySelector('.review-flag') as HTMLElement).textContent = rowInvalid
+    (rowEl.querySelector('.review-error') as HTMLElement).textContent = rowInvalid
       ? `Ungültiger Wert${metric.time ? ' (Format mm:ss)' : ''}`
       : ''
     if(COL_KEYS.some((col: ColKey) => cols[col] !== null)) metrics[metric.key] = cols
   }
 
+  if(invalid === 0) return metrics
   const summary: HTMLElement = form.querySelector('.review-summary') as HTMLElement
-  summary.hidden = invalid === 0
-  summary.textContent = `${invalid} ${invalid === 1 ? 'Wert' : 'Werte'} prüfen`
-  return invalid === 0 ? metrics : null
+  summary.hidden = false
+  summary.textContent = `${invalid} ${invalid === 1 ? 'Wert ungültig' : 'Werte ungültig'}`
+  return null
 }
 
-const render = (root: HTMLElement): void => {
-  const draft: IWorkout = newDraft()
+const render = (root: HTMLElement): () => void => {
+  const draft: IDraft = draftService.get() ?? { date: new Date().toISOString(), metrics: {}, flags: [], photos: [] }
+  const flagsOf = (key: MetricKey): IFlag[] => draft.flags.filter((flag: IFlag) => flag.metric === key)
+  const flagCount: number = METRICS.filter((metric: IMetric) => flagsOf(metric.key).length > 0).length
 
   root.innerHTML = `
     <header class="review-header"><h1>Neues Training</h1></header>
+    <div class="review-photos"></div>
     <form class="review-form" novalidate>
-      <p class="review-summary" hidden></p>
+      <p class="review-summary" ${flagCount ? '' : 'hidden'}>${flagCount} ${flagCount === 1 ? 'Wert' : 'Werte'} prüfen</p>
       <label class="review-date">
         <span>Datum</span>
         <input type="datetime-local" name="date" value="${formatService.toLocalInput(draft.date)}" required />
       </label>
-      ${METRICS.map((metric: IMetric) => row(metric, draft.metrics[metric.key])).join('')}
+      ${METRICS.map((metric: IMetric) => row(metric, draft.metrics[metric.key], flagsOf(metric.key))).join('')}
       <div class="bottom-bar">
         <button type="button" class="review-discard">Verwerfen</button>
         <button type="submit" class="btn-primary">Speichern</button>
@@ -96,6 +105,7 @@ const render = (root: HTMLElement): void => {
   `
 
   const form: HTMLFormElement = root.querySelector('form') as HTMLFormElement
+  const photoCleanup: () => void = renderPhotos(root.querySelector('.review-photos') as HTMLElement, draft.photos)
 
   form.addEventListener('click', (e: MouseEvent) => {
     const toggle: HTMLElement|null = (e.target as HTMLElement).closest('.review-toggle')
@@ -106,7 +116,9 @@ const render = (root: HTMLElement): void => {
   })
 
   form.querySelector('.review-discard')!.addEventListener('click', () => {
-    if(confirm('Eingaben verwerfen?')) router.go('/')
+    if(!confirm('Eingaben verwerfen?')) return
+    draftService.clear()
+    router.go('/')
   })
 
   form.addEventListener('submit', async(e: SubmitEvent) => {
@@ -118,9 +130,21 @@ const render = (root: HTMLElement): void => {
     }
     const dateValue: string = (form.elements.namedItem('date') as HTMLInputElement).value
     const date: Date = dateValue ? new Date(dateValue) : new Date()
-    await dbService.save({ ...draft, date: date.toISOString(), metrics })
-    router.go(`/training/${draft.id}`)
+    const id: string = crypto.randomUUID()
+    const photos: IPhoto[] = draft.photos.map((file: File) => ({ id: crypto.randomUUID(), workoutId: id, blob: file, name: file.name }))
+    const workout: IWorkout = {
+      id,
+      date: date.toISOString(),
+      metrics,
+      photoIds: photos.map((photo: IPhoto) => photo.id),
+      createdAt: new Date().toISOString()
+    }
+    await dbService.save(workout, photos)
+    draftService.clear()
+    router.go(`/training/${id}`)
   })
+
+  return photoCleanup
 }
 
 export default render

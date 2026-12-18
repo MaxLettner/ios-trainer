@@ -4,6 +4,8 @@ import * as dbService from '../services/db.service.ts'
 import * as formatService from '../services/format.service.ts'
 import type { Range } from '../services/stats.service.ts'
 import * as router from '../router.ts'
+import * as csvService from '../services/csv.service.ts'
+import * as shareService from '../services/share.service.ts'
 import { renderChart } from './chart.ts'
 import '../styles/home.css'
 
@@ -44,6 +46,7 @@ const render = async(root: HTMLElement): Promise<() => void> => {
         <label class="home-rolling"><input type="checkbox" ${rolling ? 'checked' : ''} /> Gleitender Schnitt</label>
       </section>
       <ul class="home-list">${workouts.map(item).join('')}</ul>
+      <footer class="home-footer"><button type="button" class="home-csv">CSV exportieren</button></footer>
     `}
     <div class="bottom-bar"><a class="btn btn-primary" href="#/neu">Neues Training</a></div>
   `
@@ -64,6 +67,10 @@ const render = async(root: HTMLElement): Promise<() => void> => {
     range = button.dataset.range as Range
     root.querySelectorAll('[data-range]').forEach((b: Element) => b.classList.toggle('active', b === button))
     draw()
+  })
+  root.querySelector('.home-csv')!.addEventListener('click', () => {
+    const day: string = formatService.toLocalInput(new Date().toISOString()).slice(0, 10)
+    shareService.shareFile(new File([csvService.toCsv(oldestFirst)], `crosstrainer-${day}.csv`, { type: 'text/csv' }))
   })
   root.querySelector('.home-rolling input')!.addEventListener('change', (e: Event) => {
     rolling = (e.target as HTMLInputElement).checked

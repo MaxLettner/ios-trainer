@@ -106,3 +106,15 @@
   height: 20px;
   accent-color: #8aadf4; /* macchiato: blue */
 }
+
+.home-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.home-csv {
+  background: none;
+  color: #8aadf4; /* macchiato: blue */
+  text-decoration: underline;
+}

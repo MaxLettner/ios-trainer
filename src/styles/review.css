@@ -1,0 +1,99 @@
+.review-header {
+  margin-bottom: 16px;
+}
+
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-summary {
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background-color: #eed49f; /* macchiato: yellow */
+  color: #1e2030;            /* macchiato: mantle */
+  font-weight: 600;
+}
+
+.review-date, .review-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85em;
+  color: #a5adcb; /* macchiato: subtext0 */
+}
+
+.review-form input {
+  min-height: 44px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 10px;
+  border: 2px solid #494d64; /* macchiato: surface1 */
+  border-radius: 8px;
+  background-color: #1e2030; /* macchiato: mantle */
+  color: #cad3f5;            /* macchiato: text */
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS from zooming in on focus */
+}
+
+.review-form input:focus {
+  outline: none;
+  border-color: #8aadf4; /* macchiato: blue */
+}
+
+.review-form input.flagged {
+  border-color: #eed49f; /* macchiato: yellow */
+}
+
+.review-row {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: #363a4f; /* macchiato: surface0 */
+}
+
+.review-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.review-label {
+  flex: 1;
+  align-self: center;
+  font-weight: 600;
+}
+
+.review-total {
+  width: 110px;
+  color: #cad3f5; /* macchiato: text */
+}
+
+.review-toggle {
+  width: 44px;
+  padding: 0;
+  background-color: #494d64; /* macchiato: surface1 */
+  transition: transform 0.15s;
+}
+
+.review-toggle.open {
+  transform: rotate(180deg);
+}
+
+.review-details:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.review-flag {
+  margin: 4px 0 0;
+  color: #eed49f; /* macchiato: yellow */
+  font-size: 0.85em;
+}
+
+.review-flag:empty {
+  display: none;
+}

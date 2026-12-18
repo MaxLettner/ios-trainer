@@ -54,6 +54,8 @@ const render = (root: HTMLElement): () => void => {
     readButton.disabled = files.length === 0
   }
 
+  const checked = (result: IParseResult): IParseResult => ({ metrics: result.metrics, flags: [...result.flags, ...mergeService.check(result.metrics)] })
+
   const toReview = async(result: IParseResult): Promise<void> => {
     draftService.set({ date: await exifService.workoutDate(files), metrics: result.metrics, flags: result.flags, photos: [...files] })
     router.go('/neu/pruefen')
@@ -69,7 +71,7 @@ const render = (root: HTMLElement): () => void => {
 
   root.querySelector('.capture-paste-apply')!.addEventListener('click', () => {
     const text: string = (root.querySelector('.capture-paste textarea') as HTMLTextAreaElement).value
-    toReview(parserService.parse(text.split('\n')))
+    toReview(checked(parserService.parse(text.split('\n'))))
   })
 
   readButton.addEventListener('click', async() => {
@@ -91,7 +93,7 @@ const render = (root: HTMLElement): () => void => {
         results.push(parserService.parse(ocrService.wordsToLines(await engine.recognize(canvas, update))))
         if(leaving) return
       }
-      await toReview(mergeService.merge(results))
+      await toReview(checked(mergeService.merge(results)))
     } catch(err) {
       console.error(err)
       label.textContent = 'Lesen fehlgeschlagen. Werte manuell eingeben oder Text einfügen.'

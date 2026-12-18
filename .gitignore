@@ -3,3 +3,4 @@ dist
 dev-dist
 public/tesseract
 test/fixtures/photos
+*.traineddata

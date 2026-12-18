@@ -1,0 +1,39 @@
+.photos {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+
+.photos:empty {
+  display: none;
+}
+
+.photos img {
+  height: 80px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  cursor: zoom-in;
+}
+
+.photo-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: auto;
+  background-color: #181926; /* macchiato: crust */
+}
+
+.photo-overlay img {
+  display: block;
+  width: 100%;
+}
+
+.photo-close {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 8px);
+  right: calc(env(safe-area-inset-right) + 8px);
+  width: 44px;
+  padding: 0;
+  opacity: 0.85;
+}

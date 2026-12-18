@@ -9,7 +9,8 @@ import * as router from '../router.ts'
 import { renderPhotos } from './photos.ts'
 import '../styles/capture.css'
 
-const TESSERACT: string = `${import.meta.env.BASE_URL}tesseract`
+// absolute, because the tesseract worker runs from a blob url
+const TESSERACT: string = new URL(`${import.meta.env.BASE_URL}tesseract`, location.href).href
 
 const render = (root: HTMLElement): () => void => {
   const files: File[] = []

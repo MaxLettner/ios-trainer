@@ -82,13 +82,22 @@ const readForm = (form: HTMLFormElement): Partial<Record<MetricKey, ICols>>|null
   return null
 }
 
-const render = (root: HTMLElement): () => void => {
-  const draft: IDraft = draftService.get() ?? { date: new Date().toISOString(), metrics: {}, flags: [], photos: [] }
+// new workout from the capture draft, or edit mode (values and date only) with an id
+const render = async(root: HTMLElement, params: Record<string, string>): Promise<(() => void)|void> => {
+  const existing: IWorkout|undefined = params.id ? await dbService.get(params.id) : undefined
+  if(params.id && !existing) return router.go('/')
+  const draft: IDraft = existing
+    ? { date: existing.date, metrics: existing.metrics, flags: [], photos: [] }
+    : draftService.get() ?? { date: new Date().toISOString(), metrics: {}, flags: [], photos: [] }
+  const photoBlobs: Blob[] = existing
+    ? (await dbService.getPhotos(existing.id)).map((photo: IPhoto) => photo.blob)
+    : draft.photos
+  const back: string = existing ? `/training/${existing.id}` : '/'
   const flagsOf = (key: MetricKey): IFlag[] => draft.flags.filter((flag: IFlag) => flag.metric === key)
   const flagCount: number = METRICS.filter((metric: IMetric) => flagsOf(metric.key).length > 0).length
 
   root.innerHTML = `
-    <header class="review-header"><h1>Neues Training</h1></header>
+    <header class="review-header"><h1>${existing ? 'Training bearbeiten' : 'Neues Training'}</h1></header>
     <div class="review-photos"></div>
     <form class="review-form" novalidate>
       <p class="review-summary" ${flagCount ? '' : 'hidden'}>${flagCount} ${flagCount === 1 ? 'Wert' : 'Werte'} prüfen</p>
@@ -98,14 +107,14 @@ const render = (root: HTMLElement): () => void => {
       </label>
       ${METRICS.map((metric: IMetric) => row(metric, draft.metrics[metric.key], flagsOf(metric.key))).join('')}
       <div class="bottom-bar">
-        <button type="button" class="review-discard">Verwerfen</button>
+        <button type="button" class="review-discard">${existing ? 'Abbrechen' : 'Verwerfen'}</button>
         <button type="submit" class="btn-primary">Speichern</button>
       </div>
     </form>
   `
 
   const form: HTMLFormElement = root.querySelector('form') as HTMLFormElement
-  const photoCleanup: () => void = renderPhotos(root.querySelector('.review-photos') as HTMLElement, draft.photos)
+  const photoCleanup: () => void = renderPhotos(root.querySelector('.review-photos') as HTMLElement, photoBlobs)
 
   form.addEventListener('click', (e: MouseEvent) => {
     const toggle: HTMLElement|null = (e.target as HTMLElement).closest('.review-toggle')
@@ -117,8 +126,8 @@ const render = (root: HTMLElement): () => void => {
 
   form.querySelector('.review-discard')!.addEventListener('click', () => {
     if(!confirm('Eingaben verwerfen?')) return
-    draftService.clear()
-    router.go('/')
+    if(!existing) draftService.clear()
+    router.go(back)
   })
 
   form.addEventListener('submit', async(e: SubmitEvent) => {
@@ -130,6 +139,11 @@ const render = (root: HTMLElement): () => void => {
     }
     const dateValue: string = (form.elements.namedItem('date') as HTMLInputElement).value
     const date: Date = dateValue ? new Date(dateValue) : new Date()
+    if(existing) {
+      await dbService.save({ ...existing, date: date.toISOString(), metrics })
+      router.go(back)
+      return
+    }
     const id: string = crypto.randomUUID()
     const photos: IPhoto[] = draft.photos.map((file: File) => ({ id: crypto.randomUUID(), workoutId: id, blob: file, name: file.name }))
     const workout: IWorkout = {

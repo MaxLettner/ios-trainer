@@ -6,6 +6,8 @@ import type { ColKey } from '../models/workout.model.ts'
 import * as dbService from '../services/db.service.ts'
 import * as formatService from '../services/format.service.ts'
 import * as router from '../router.ts'
+import { renderPhotos } from './photos.ts'
+import type IPhoto from '../models/photo.model.ts'
 import '../styles/detail.css'
 
 // short headers so all 4 columns fit on a phone
@@ -18,7 +20,7 @@ const row = (workout: IWorkout, metric: IMetric): string => `
   </tr>
 `
 
-const render = async(root: HTMLElement, params: Record<string, string>): Promise<void> => {
+const render = async(root: HTMLElement, params: Record<string, string>): Promise<(() => void)|void> => {
   const workout: IWorkout|undefined = await dbService.get(params.id)
   if(!workout) {
     router.go('/')
@@ -36,6 +38,7 @@ const render = async(root: HTMLElement, params: Record<string, string>): Promise
         <tbody>${METRICS.map((metric: IMetric) => row(workout, metric)).join('')}</tbody>
       </table>
     </div>
+    <div class="detail-photos"></div>
     <div class="bottom-bar"><button class="btn-danger detail-delete">Löschen</button></div>
   `
 
@@ -44,6 +47,9 @@ const render = async(root: HTMLElement, params: Record<string, string>): Promise
     await dbService.remove(workout.id)
     router.go('/')
   })
+
+  const photos: IPhoto[] = await dbService.getPhotos(workout.id)
+  return renderPhotos(root.querySelector('.detail-photos') as HTMLElement, photos.map((photo: IPhoto) => photo.blob))
 }
 
 export default render

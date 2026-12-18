@@ -48,3 +48,7 @@
 .detail-table tr:last-child > * {
   border-bottom: none;
 }
+
+.detail-photos {
+  margin-top: 12px;
+}

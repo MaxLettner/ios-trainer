@@ -39,6 +39,11 @@ button, .btn {
   cursor: pointer;
 }
 
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .btn-primary {
   background-color: #8aadf4; /* macchiato: blue */
   color: #1e2030;            /* macchiato: mantle */

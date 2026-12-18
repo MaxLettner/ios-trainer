@@ -7,6 +7,7 @@ import * as dbService from '../services/db.service.ts'
 import * as formatService from '../services/format.service.ts'
 import * as router from '../router.ts'
 import { renderPhotos } from './photos.ts'
+import * as shareService from '../services/share.service.ts'
 import type IPhoto from '../models/photo.model.ts'
 import '../styles/detail.css'
 
@@ -39,7 +40,11 @@ const render = async(root: HTMLElement, params: Record<string, string>): Promise
       </table>
     </div>
     <div class="detail-photos"></div>
-    <div class="bottom-bar"><button class="btn-danger detail-delete">Löschen</button></div>
+    <div class="detail-share"></div>
+    <div class="bottom-bar">
+      <a class="btn" href="#/training/${workout.id}/bearbeiten">Bearbeiten</a>
+      <button class="btn-danger detail-delete">Löschen</button>
+    </div>
   `
 
   root.querySelector('.detail-delete')!.addEventListener('click', async() => {
@@ -49,6 +54,14 @@ const render = async(root: HTMLElement, params: Record<string, string>): Promise
   })
 
   const photos: IPhoto[] = await dbService.getPhotos(workout.id)
+  const share: HTMLElement = root.querySelector('.detail-share') as HTMLElement
+  share.innerHTML = photos.map((_p: IPhoto, i: number) => `<button type="button" data-index="${i}">Foto ${i + 1} teilen/speichern</button>`).join('')
+  share.addEventListener('click', (e: Event) => {
+    const button: HTMLElement|null = (e.target as HTMLElement).closest('[data-index]')
+    if(!button) return
+    const photo: IPhoto = photos[Number(button.dataset.index)]
+    shareService.shareFile(new File([photo.blob], photo.name || `foto-${Number(button.dataset.index) + 1}.jpg`, { type: photo.blob.type || 'image/jpeg' }))
+  })
   return renderPhotos(root.querySelector('.detail-photos') as HTMLElement, photos.map((photo: IPhoto) => photo.blob))
 }
 

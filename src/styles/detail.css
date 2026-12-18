@@ -52,3 +52,9 @@
 .detail-photos {
   margin-top: 12px;
 }
+
+.detail-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
